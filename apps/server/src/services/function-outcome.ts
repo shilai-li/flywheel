@@ -36,7 +36,7 @@ async function strategyReviewOf(db: Executor, companyId: string, functionId: str
       .orderBy(...newest, desc(taskComments.createdAt), desc(taskComments.id)).limit(1),
     db.select({ ...source, body: runs.summary, at: runs.finishedAt }).from(tasks)
       .innerJoin(runs, and(eq(runs.taskId, tasks.id), eq(runs.companyId, companyId)))
-      .where(and(completed, eq(runs.agentId, leadId), inArray(runs.harness, ["codex_local", "claude_local"]),
+      .where(and(completed, eq(runs.agentId, leadId), inArray(runs.harness, ["codex_local", "claude_local", "antigravity_local"]),
         eq(runs.status, "completed"), eq(runs.outcome, "completed"), isNotNull(runs.finishedAt), hasProse(runs.summary)))
       .orderBy(...newest, desc(runs.finishedAt), desc(runs.id)).limit(1),
   ]);

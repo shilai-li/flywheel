@@ -12,7 +12,7 @@ import { ensureCodexSandbox } from "../codex-sandbox";
 import { ensureMedia } from "../media-install";
 import { defaultConfig, defaultDatabase, HINDSIGHT_CLOUD_URL, normalizePublicUrl, readConfig, shownUrl, writeConfig, type HindsightLlmProvider, type InstanceConfig, type ManagedHindsight } from "../config";
 import { realExec, type Exec } from "../exec";
-import { verifyHarnesses, claudeSignedIn, codexSignedIn, setUpHarnesses, terminalHarnessDeps, writeEnvValue } from "../harness-setup";
+import { antigravitySignedIn, verifyHarnesses, claudeSignedIn, codexSignedIn, setUpHarnesses, terminalHarnessDeps, writeEnvValue } from "../harness-setup";
 import { setUpImages, terminalImageChoice } from "../image-setup";
 import { healthy as realHealthy, memoryAccess, type MemoryAccess } from "../hindsight";
 import { currentPaths, resolveInstanceId, type InstancePaths } from "../home";
@@ -366,7 +366,10 @@ export async function runOnboard(options: OnboardOptions, deps: OnboardDeps = {}
     say(`Made an access token. Open Flywheel with this link: ${pc.cyan(accessLink(config, accessToken))}`);
   }
   if (interactive) config = (await harnessStep(config)).config;
-  else if (!(await (deps.harnessLogin ?? detectHarnessLogin)(exec))) say(`No harness is signed in, so agents cannot run yet. Run ${pc.cyan("flywheel onboard")} in a terminal, or sign in from the web app.`);
+  else {
+    const signedIn = deps.harnessLogin ? Boolean(await deps.harnessLogin(exec)) : Boolean(await detectHarnessLogin(exec)) || (await antigravitySignedIn(exec));
+    if (!signedIn) say(`No harness is signed in, so agents cannot run yet. Run ${pc.cyan("flywheel onboard")} in a terminal, or sign in from the web app.`);
+  }
   if (config.hindsight.mode === "managed") say(pc.dim("The memory service downloads several GB on its first start; later starts take seconds."));
   // Agents need a browser, and the server looks for one when it starts. A developer stack uses the developer's own.
   if (!options.dev) await (deps.ensureBrowser ?? ensureBrowser)(paths, { exec, say, interactive, env: options.env });

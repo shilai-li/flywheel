@@ -24,4 +24,5 @@ export function describeDatabase(url: string): string {
 export const SIGN_IN: Partial<Record<DetectedHarnessKind, string>> = {
   claude_local: "Run `claude auth login`",
   codex_local: "Run `codex login`",
+  antigravity_local: "Run `agy login`",
 };

@@ -563,7 +563,8 @@ export function createAgentService(deps: AgentServiceDeps) {
         const current = await repo.findAgent(tx, companyId, id);
         if (!current) return;
         await repo.updateAgent(tx, companyId, id, { lastError: message });
-        await deps.blockers.blockAgent(tx, { companyId, agentId: id, cause, params: { agent: current.name, detail: message, command: current.harness?.kind === "codex_local" ? "codex login" : "claude login" }, mirrorToTasks: true });
+        const loginCommand = current.harness?.kind === "codex_local" ? "codex login" : current.harness?.kind === "antigravity_local" ? "agy login" : "claude login";
+        await deps.blockers.blockAgent(tx, { companyId, agentId: id, cause, params: { agent: current.name, detail: message, command: loginCommand }, mirrorToTasks: true });
       });
     },
 

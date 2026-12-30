@@ -41,3 +41,8 @@ export const CLAUDE_DENIED_ARGS: readonly (string | RegExp)[] = ["--bare", "--re
  */
 export const CODEX_DENIED_ARGS: readonly (string | RegExp)[] = ["resume", "--ignore-user-config", /^--dangerously-/];
 export const CODEX_DENIED_CONFIG_KEYS = /^mcp_servers\./;
+/**
+ * antigravity: sessions, input/output stream formats, and session settings are owned by the adapter; no permission
+ * bypass by typing.
+ */
+export const ANTIGRAVITY_DENIED_ARGS: readonly (string | RegExp)[] = ["--conversation", "--resume", "-r", "--continue", "-c", "--settings", "--input-format", "--output-format", "-p", "--print", "--prompt", /^--dangerously-/];

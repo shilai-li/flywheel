@@ -26,7 +26,7 @@ export interface AgentAbilities {
 }
 
 /** The harnesses that may take `codeAccess`. A kind joins this list when its adapter passes the coding contract. */
-export const CODING_HARNESS_KINDS = ["claude_local"] as const;
+export const CODING_HARNESS_KINDS = ["claude_local", "antigravity_local"] as const;
 
 const asRecord = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {});
 
@@ -56,6 +56,11 @@ export function agentAbilities(harness: AgentHarness | null, web: WebToolAccess)
     // A missing key counts as networked. `danger-full-access` and a bypassed sandbox always have the network.
     const networked = bypassed || sandbox === "danger-full-access" || (sandbox === "workspace-write" && config.networkAccess !== false);
     return { runsCommands: bypassed || sandbox !== "read-only", readsWeb: true, fetchesFiles: networked && (bypassed || sandbox !== "read-only") };
+  }
+  if (harness.kind === "antigravity_local") {
+    const readsWeb = web.web_search || web.web_fetch;
+    if (config.codeAccess === true || config.bypassPermissions === true) return { runsCommands: true, readsWeb, fetchesFiles: true };
+    return { runsCommands: false, readsWeb, fetchesFiles: false };
   }
   // An HTTP agent or a harness this build does not know: say nothing rather than promise something.
   return { runsCommands: false, readsWeb: false, fetchesFiles: false };

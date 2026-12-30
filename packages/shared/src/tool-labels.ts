@@ -234,6 +234,18 @@ const HARNESS: Record<string, string> = {
   command_execution: "Ran a command",
   file_change: "Edited files",
   todo_list: "Updated its checklist",
+  run_command: "Ran a command",
+  view_file: "Read a file",
+  write_to_file: "Wrote a file",
+  replace_file_content: "Edited a file",
+  multi_replace_file_content: "Edited files",
+  find_by_name: "Searched for files",
+  grep_search: "Searched the code",
+  list_dir: "Listed a directory",
+  read_url_content: "Fetched a web page",
+  search_web: "Searched the web",
+  invoke_subagent: "Delegated to a sub-agent",
+  ask_question: "Asked a question",
 };
 
 export interface ToolCallDescription {

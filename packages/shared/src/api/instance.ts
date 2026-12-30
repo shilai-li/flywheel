@@ -6,7 +6,7 @@ import { HarnessConfigField } from "./runtime";
  * `gemini_local` and `cursor` are detected (for `doctor` and this endpoint) but have no adapter yet, so nothing can be
  * run on them and they never get an onboarding tile (`adapter: false`).
  */
-export const DetectedHarnessKind = z.enum(["claude_local", "codex_local", "opencode_local", "gemini_local", "cursor", "process", "http", "fake"]);
+export const DetectedHarnessKind = z.enum(["claude_local", "codex_local", "antigravity_local", "opencode_local", "gemini_local", "cursor", "process", "http", "fake"]);
 export type DetectedHarnessKind = z.infer<typeof DetectedHarnessKind>;
 /**
  * `ready`: usable now; `needs_login`: installed, not signed in; `missing`: not on PATH; `unknown`: installed, but the sign-in

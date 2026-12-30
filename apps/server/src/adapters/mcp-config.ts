@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -65,4 +65,67 @@ export function codexMcpOverrides(spec: McpServerSpec): string[] {
     "-c", `mcp_servers.${spec.name}.args=[${spec.args.map(q).join(",")}]`,
     "-c", `mcp_servers.${spec.name}.env_vars=[${Object.keys(spec.env).map(q).join(",")}]`,
   ];
+}
+
+/**
+ * Antigravity CLI loads workspace MCP servers from `<cwd>/.agents/mcp_config.json`. Remote servers use `serverUrl`.
+ * A role server never replaces the product's own server.
+ */
+export function antigravityMcpServers(spec: McpServerSpec, role: Record<string, RoleMcpServer> = {}): Record<string, Record<string, unknown>> {
+  const servers: Record<string, Record<string, unknown>> = {};
+  for (const [name, entry] of Object.entries(role)) {
+    if (name === spec.name) continue;
+    servers[name] = entry.type === "http" ? { serverUrl: entry.url, headers: entry.headers } : { command: entry.command, args: entry.args, env: entry.env };
+  }
+  servers[spec.name] = { command: spec.command, args: spec.args, env: spec.env };
+  return servers;
+}
+
+/**
+ * Writes `<cwd>/.agents/mcp_config.json` with mode 0600 so the per-run FLYWHEEL_API_KEY stays off argv. If the
+ * workspace already had a config file, its servers are preserved and the original bytes are restored on cleanup.
+ */
+export async function writeAntigravityMcpConfig(cwd: string, spec: McpServerSpec, role: Record<string, RoleMcpServer> = {}): Promise<{ path: string; cleanup(): Promise<void> }> {
+  const dir = join(cwd, ".agents");
+  const path = join(dir, "mcp_config.json");
+  let priorContent: string | null = null;
+  let dirExisted = true;
+  try {
+    priorContent = await readFile(path, "utf8");
+  } catch {
+    priorContent = null;
+  }
+  try {
+    await readdir(dir);
+  } catch {
+    dirExisted = false;
+    await mkdir(dir, { recursive: true });
+  }
+  let existingServers: Record<string, unknown> = {};
+  if (priorContent) {
+    try {
+      const parsed = JSON.parse(priorContent) as { mcpServers?: unknown };
+      if (parsed.mcpServers && typeof parsed.mcpServers === "object" && !Array.isArray(parsed.mcpServers)) {
+        existingServers = parsed.mcpServers as Record<string, unknown>;
+      }
+    } catch {
+      // Malformed prior JSON is restored untouched in cleanup.
+    }
+  }
+  const merged = { mcpServers: { ...existingServers, ...antigravityMcpServers(spec, role) } };
+  await writeFile(path, JSON.stringify(merged), { mode: 0o600 });
+  return {
+    path,
+    async cleanup() {
+      if (priorContent !== null) {
+        await writeFile(path, priorContent, "utf8").catch(() => undefined);
+        return;
+      }
+      await rm(path, { force: true }).catch(() => undefined);
+      if (!dirExisted) {
+        const remaining = await readdir(dir).catch(() => ["keep"]);
+        if (remaining.length === 0) await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+      }
+    },
+  };
 }

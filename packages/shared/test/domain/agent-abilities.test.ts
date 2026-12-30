@@ -67,7 +67,13 @@ describe("codeAccess", () => {
     expect(agentAbilities({ kind: "claude_local", config: {} }, ON).runsCommands).toBe(false);
   });
 
+  it("gives an Antigravity agent a shell only when codeAccess or bypassPermissions is on", () => {
+    expect(agentAbilities({ kind: "antigravity_local", config: {} }, ON)).toEqual({ runsCommands: false, readsWeb: true, fetchesFiles: false });
+    expect(agentAbilities({ kind: "antigravity_local", config: { codeAccess: true } }, ON)).toEqual({ runsCommands: true, readsWeb: true, fetchesFiles: true });
+    expect(agentAbilities({ kind: "antigravity_local", config: { bypassPermissions: true } }, OFF)).toEqual({ runsCommands: true, readsWeb: false, fetchesFiles: true });
+  });
+
   it("names the kinds that may claim coding", () => {
-    expect(CODING_HARNESS_KINDS).toEqual(["claude_local"]);
+    expect(CODING_HARNESS_KINDS).toEqual(["claude_local", "antigravity_local"]);
   });
 });

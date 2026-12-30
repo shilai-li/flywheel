@@ -76,7 +76,7 @@ export const DETECT_ONLY_HARNESSES: readonly Definition[] = [
 const EXTRA_SECRET_KEYS: Partial<Record<DetectedHarnessKind, readonly string[]>> = { claude_local: ["CLAUDE_CODE_OAUTH_TOKEN"] };
 
 /** Only one of these is ever recommended: the onboarding tiles are the harnesses an agent can actually be run on. */
-const RECOMMENDABLE: readonly DetectedHarnessKind[] = ["claude_local", "codex_local"];
+const RECOMMENDABLE: readonly DetectedHarnessKind[] = ["claude_local", "codex_local", "antigravity_local"];
 
 export interface HarnessServiceDeps {
   registry: AdapterRegistry;

@@ -21,17 +21,30 @@ export async function codexSignedIn(exec: Exec): Promise<boolean> {
   return status.code === 0 && /logged in/i.test(status.stdout + status.stderr);
 }
 
+export async function antigravitySignedIn(exec: Exec): Promise<boolean> {
+  const status = await exec("agy", ["login", "--status"], { timeoutMs: 8000 });
+  const text = status.stdout + status.stderr;
+  return status.code === 0 && /\bsigned in\b/i.test(text) && !/\bnot signed in\b/i.test(text);
+}
+
 interface Harness {
-  kind: "claude_local" | "codex_local";
+  kind: "claude_local" | "codex_local" | "antigravity_local";
   label: string;
   binary: string;
-  install: readonly string[];
+  install: readonly string[] | { file: string; args: readonly string[]; display: string };
   /** A key stored exclusively for this harness. Subscription sign-in supersedes it. */
   instanceKey?: string;
 }
 
 const CLAUDE: Harness = { kind: "claude_local", label: "Claude Code", binary: "claude", instanceKey: "FLYWHEEL_CLAUDE_API_KEY", install: ["install", "-g", "@anthropic-ai/claude-code"] };
 const CODEX: Harness = { kind: "codex_local", label: "Codex", binary: "codex", instanceKey: "CODEX_API_KEY", install: ["install", "-g", "@openai/codex"] };
+const ANTIGRAVITY: Harness = {
+  kind: "antigravity_local",
+  label: "Antigravity",
+  binary: "agy",
+  instanceKey: "FLYWHEEL_ANTIGRAVITY_API_KEY",
+  install: { file: "bash", args: ["-c", "curl -fsSL https://antigravity.google/cli/install.sh | bash"], display: "curl -fsSL https://antigravity.google/cli/install.sh | bash" },
+};
 
 /** A way to pay for one harness. A subscription runs the vendor's own sign-in. A key is asked for and kept in the instance .env. */
 export type HarnessChoice = { id: string; label: string; harness: Harness } & ({ auth: "subscription"; signIn: readonly string[]; signedIn: (exec: Exec) => Promise<boolean> } | { auth: "api_key"; env: string });
@@ -42,6 +55,8 @@ export const HARNESS_CHOICES: readonly HarnessChoice[] = [
   // The device flow prints a code and an address, so it works on a server with no browser.
   { id: "codex-subscription", label: "Codex, with a ChatGPT subscription", harness: CODEX, auth: "subscription", signIn: ["login", "--device-auth"], signedIn: codexSignedIn },
   { id: "codex-key", label: "Codex, with an OpenAI API key", harness: CODEX, auth: "api_key", env: "OPENAI_API_KEY" },
+  { id: "antigravity-subscription", label: "Antigravity, with a Google account", harness: ANTIGRAVITY, auth: "subscription", signIn: ["login"], signedIn: antigravitySignedIn },
+  { id: "antigravity-key", label: "Antigravity, with a Gemini API key", harness: ANTIGRAVITY, auth: "api_key", env: "GEMINI_API_KEY" },
 ];
 
 export interface HarnessSetupDeps {
@@ -90,12 +105,17 @@ export async function setUpHarnesses(envFile: string, deps: HarnessSetupDeps): P
   for (const choice of HARNESS_CHOICES.filter((c) => chosen.includes(c.id))) {
     const { harness } = choice;
     if ((await deps.exec(harness.binary, ["--version"], { timeoutMs: 8000 })).code === 127) {
-      const command = `npm ${harness.install.join(" ")}`;
+      const install = "file" in harness.install
+        ? harness.install
+        : { file: "npm", args: harness.install, display: `npm ${harness.install.join(" ")}` };
+      const installFile = install.file;
+      const installArgs = install.args;
+      const command = install.display;
       if (!(await deps.confirm(`${harness.label} is not installed. Run ${command}?`))) {
         deps.say(`Skipped ${harness.label}. Install it with ${command}.`);
         continue;
       }
-      if ((await deps.runInTerminal("npm", harness.install)) !== 0) {
+      if ((await deps.runInTerminal(installFile, installArgs)) !== 0) {
         deps.say(`Could not install ${harness.label}. Run ${command} yourself, then sign in from the web app.`);
         continue;
       }

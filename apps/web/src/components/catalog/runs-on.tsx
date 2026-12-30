@@ -18,7 +18,7 @@ import { ApiKeyForm } from "@/components/harness/api-key-form";
  * Neither belongs here: one is not a model, and the other is a choice the person cannot act on. The
  * instance's own recommendation is admitted too, so a test instance's harness is selectable.
  */
-export const CODING_AGENTS: readonly DetectedHarnessKind[] = ["claude_local", "codex_local"];
+export const CODING_AGENTS: readonly DetectedHarnessKind[] = ["claude_local", "codex_local", "antigravity_local"];
 
 /** The endpoint answers in registry order; this screen wants the usable ones first. */
 const RANK: Record<DetectedHarnessStatus, number> = { ready: 0, needs_login: 1, unknown: 2, missing: 3 };

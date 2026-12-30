@@ -101,7 +101,7 @@ export function registerTestDriveCommand(program: Command): void {
     .description("Set up a throwaway instance in its own directory with a company and one agent, and open it")
     .option("-d, --data-dir <path>", "data directory to create or reuse")
     .option("--company-name <name>", "organization name", DEFAULT_ORGANIZATION_NAME)
-    .option("--harness <kind>", "claude_local | codex_local (default: the one that is signed in)")
+    .option("--harness <kind>", "claude_local | codex_local | antigravity_local (default: the one that is signed in)")
     .option("--no-browser", "do not open the browser")
     .action(async (opts: { dataDir?: string; companyName: string; harness?: string; browser: boolean }) => {
       p.intro(pc.bgCyan(pc.black(" flywheel test-drive ")));

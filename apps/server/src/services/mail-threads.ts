@@ -62,7 +62,7 @@ export function createMailThreads(db: Database, service: TaskService, wakes?: Pi
         });
       }
     }
-    const explicit = !!wakes && (owner?.harness?.kind === "claude_local" || owner?.harness?.kind === "codex_local" ||
+    const explicit = !!wakes && (owner?.harness?.kind === "claude_local" || owner?.harness?.kind === "codex_local" || owner?.harness?.kind === "antigravity_local" ||
       input.deliveryKey === await acceptanceTurn(tx, companyId, id));
     return service.addCommentInTx(tx, companyId, id, { body: input.body }, { kind: "user", id: userId }, { deliveryId: input.deliveryKey, assignmentAction: input.assignmentAction, ...(explicit ? { mailKind: "question" as const } : {}) });
   }

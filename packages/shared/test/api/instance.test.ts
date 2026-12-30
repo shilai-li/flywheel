@@ -28,7 +28,7 @@ describe("DetectedHarness schemas", () => {
   });
 
   it("carries the coding agents that have no adapter yet, so detection can report them", () => {
-    expect(DetectedHarnessKind.options).toEqual(["claude_local", "codex_local", "opencode_local", "gemini_local", "cursor", "process", "http", "fake"]);
+    expect(DetectedHarnessKind.options).toEqual(["claude_local", "codex_local", "antigravity_local", "opencode_local", "gemini_local", "cursor", "process", "http", "fake"]);
   });
 });
 

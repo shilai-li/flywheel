@@ -2,6 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { buildAntigravityEnv, formatAntigravityStdin, resolveAntigravityBinary } from "../adapters/antigravity-local/args";
+import { createAntigravityStreamParser } from "../adapters/antigravity-local/parse";
 import { buildClaudeEnv, resolveClaudeBinary } from "../adapters/claude-local/args";
 import { buildCodexEnv } from "../adapters/codex-local";
 import { createCodexStreamParser } from "../adapters/codex-local/parse";
@@ -22,7 +24,7 @@ export const HARNESS_DECIDE_TIMEOUT_MS = 120_000;
 export const HARNESS_DECIDE_PARALLEL = 2;
 
 /** The harnesses that can answer a decision. The other kinds, such as `process`, cannot. */
-export const DECIDING_HARNESSES = ["claude_local", "codex_local"] as const;
+export const DECIDING_HARNESSES = ["claude_local", "codex_local", "antigravity_local"] as const;
 export type DecidingHarness = (typeof DECIDING_HARNESSES)[number];
 
 export interface HarnessChoice {
@@ -133,6 +135,17 @@ export function harnessArgs(choice: HarnessChoice, cwd: string): string[] {
     if (choice.model) args.push("--model", choice.model);
     return args;
   }
+  if (choice.kind === "antigravity_local") {
+    const settings = {
+      toolPermission: "always-proceed",
+      artifactReviewPolicy: "always-proceed",
+      disableSlashCommands: true,
+      permissions: { deny: ["command(*)", "write_file(*)", "read_url(*)"] },
+    };
+    const args = ["--input-format", "stream-json", "--output-format", "stream-json", "--disable-slash-commands", "--settings", JSON.stringify(settings)];
+    if (choice.model) args.push("--model", choice.model);
+    return args;
+  }
   // The flags of the hello probe in adapters/codex-local: no thread on disk, a sandbox that cannot write, no config of
   // the operator, no approval to wait on. The directory is empty.
   const args = ["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--ephemeral", "-s", "read-only", "-c", 'approval_policy="never"', "-C", cwd];
@@ -151,6 +164,13 @@ export function replyOf(kind: DecidingHarness, stdout: string): string | null {
       return null;
     }
   }
+  if (kind === "antigravity_local") {
+    const parser = createAntigravityStreamParser(() => {});
+    parser.feed(stdout);
+    parser.flush();
+    const s = parser.result();
+    return s.isError || s.failureCode !== null ? null : s.summary;
+  }
   const parser = createCodexStreamParser(() => {});
   parser.feed(stdout);
   const s = parser.result();
@@ -161,8 +181,8 @@ export function replyOf(kind: DecidingHarness, stdout: string): string | null {
 export function instanceHarness(registry: Pick<AdapterRegistry, "defaultKind" | "get">): () => Promise<HarnessChoice | null> {
   return async () => {
     const kind = await registry.defaultKind();
-    if (kind !== "claude_local" && kind !== "codex_local") return null;
-    const command = kind === "claude_local" ? resolveClaudeBinary({}) : resolveOnPath("codex");
+    if (kind !== "claude_local" && kind !== "codex_local" && kind !== "antigravity_local") return null;
+    const command = kind === "claude_local" ? resolveClaudeBinary({}) : kind === "antigravity_local" ? resolveAntigravityBinary({}) : resolveOnPath("codex");
     if (!command) return null;
     return { kind, command, model: registry.get(kind)?.defaultModel ?? null };
   };
@@ -223,11 +243,12 @@ export function createHarnessDecider(deps: HarnessDeciderDeps): HarnessDecider {
         try {
           cwd = await mkdtemp(join(deps.tmpRoot ?? tmpdir(), "flywheel-decide-"));
           const secrets = await deps.env(input.companyId);
-          const env = backend === "claude_local" ? buildClaudeEnv(process.env, secrets, {}) : buildCodexEnv(process.env, secrets);
+          const env = backend === "claude_local" ? buildClaudeEnv(process.env, secrets, {}) : backend === "antigravity_local" ? buildAntigravityEnv(process.env, secrets, {}) : buildCodexEnv(process.env, secrets);
+          const prompt = harnessPrompt(input);
           const r = await run({
             command: choice.command,
             args: harnessArgs(choice, cwd),
-            stdin: harnessPrompt(input),
+            stdin: backend === "antigravity_local" ? formatAntigravityStdin(prompt) : prompt,
             cwd,
             env,
             timeoutMs,

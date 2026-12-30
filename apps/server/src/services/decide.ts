@@ -16,7 +16,7 @@ import defaultThresholds from "./decide-thresholds.json" with { type: "json" };
 
 export const DECIDE_MODEL = "hs-decide-1-flash";
 /** The `backend` of a decision row: the decision model, its fake mode, or the harness kind. */
-export type DecideBackend = "decide_model" | "fake" | "claude_local" | "codex_local";
+export type DecideBackend = "decide_model" | "fake" | "claude_local" | "codex_local" | "antigravity_local";
 export const DECIDE_TIMEOUT_MS = 5_000;
 
 const ThresholdEntry = z.object({

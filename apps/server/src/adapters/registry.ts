@@ -1,4 +1,5 @@
 import type { DetectedHarness, DetectedHarnessKind, DetectedHarnessList } from "@hindsightai/shared";
+import { createAntigravityLocalAdapter } from "./antigravity-local";
 import { createClaudeLocalAdapter } from "./claude-local";
 import { createCodexLocalAdapter } from "./codex-local";
 import type { AdapterModule } from "./contract";
@@ -27,7 +28,7 @@ export interface RegistryOptions {
 
 /** Static for P2; P4 adds install and reload. Order is the preference order for the recommendation. */
 export function createAdapterRegistry(options: RegistryOptions): AdapterRegistry {
-  const modules: AdapterModule[] = [createClaudeLocalAdapter(), createCodexLocalAdapter(), createProcessAdapter(), createHttpAdapter()];
+  const modules: AdapterModule[] = [createClaudeLocalAdapter(), createCodexLocalAdapter(), createAntigravityLocalAdapter(), createProcessAdapter(), createHttpAdapter()];
   if (options.includeFake) modules.push(options.fake ?? createFakeAdapter());
   const detect = options.detect ?? true;
   let cache: { at: number; items: DetectedHarness[] } | null = null;
@@ -47,7 +48,7 @@ export function createAdapterRegistry(options: RegistryOptions): AdapterRegistry
   const fakePreferred = () => options.preferFake === true && modules.some((m) => m.kind === "fake");
   async function recommended(items: DetectedHarness[]): Promise<DetectedHarnessKind | null> {
     if (fakePreferred()) return "fake";
-    const cli = items.find((h) => (h.kind === "claude_local" || h.kind === "codex_local") && h.status === "ready");
+    const cli = items.find((h) => (h.kind === "claude_local" || h.kind === "codex_local" || h.kind === "antigravity_local") && h.status === "ready");
     return cli?.kind ?? null;
   }
   return {

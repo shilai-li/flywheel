@@ -23,9 +23,10 @@ describe("skill files", () => {
   const modules = createAdapterRegistry({ includeFake: true, detect: false }).list();
   const flag = (kind: string) => modules.find((m) => m.kind === kind)?.skillFiles;
 
-  it("claude_local and codex_local read skill files; process and http do not", () => {
+  it("claude_local, codex_local and antigravity_local read skill files; process and http do not", () => {
     expect(flag("claude_local")).toBe(true);
     expect(flag("codex_local")).toBe(true);
+    expect(flag("antigravity_local")).toBe(true);
     expect(flag("process")).toBe(false);
     expect(flag("http")).toBe(false);
   });
@@ -54,8 +55,19 @@ describe("coding harnesses", () => {
  */
 const FAKE_BINARIES: Record<string, string> = {
   claude_local: fileURLToPath(new URL("./claude-local/__fixtures__/fake-claude.mjs", import.meta.url)),
+  antigravity_local: fileURLToPath(new URL("./antigravity-local/__fixtures__/fake-agy.mjs", import.meta.url)),
 };
 const SHELL_TOOLS = ["Bash", "Shell", "shell"];
+
+function hasShellTool(kind: string, argv: string[]): boolean {
+  if (kind === "antigravity_local") {
+    const raw = argv[argv.indexOf("--settings") + 1];
+    const settings = raw ? (JSON.parse(raw) as { permissions?: { deny?: string[] } }) : {};
+    return !(settings.permissions?.deny ?? []).includes("command(*)");
+  }
+  const tools = argv[argv.indexOf("--allowedTools") + 1]!.split(",");
+  return tools.some((tool) => SHELL_TOOLS.includes(tool));
+}
 
 describe("the coding contract", () => {
   const coding = createAdapterRegistry({ includeFake: true, detect: false }).list().filter((m) => m.coding && m.kind !== "fake");
@@ -79,14 +91,12 @@ describe("the coding contract", () => {
 
       it("gives no shell tool when codeAccess is off", async () => {
         const { seen } = await run({});
-        const tools = seen.argv[seen.argv.indexOf("--allowedTools") + 1]!.split(",");
-        for (const shell of SHELL_TOOLS) expect(tools).not.toContain(shell);
+        expect(hasShellTool(adapter.kind, seen.argv)).toBe(false);
       });
 
       it("gives a shell tool when codeAccess is on", async () => {
         const { seen } = await run({ codeAccess: true });
-        const tools = seen.argv[seen.argv.indexOf("--allowedTools") + 1]!.split(",");
-        expect(tools.some((tool) => SHELL_TOOLS.includes(tool))).toBe(true);
+        expect(hasShellTool(adapter.kind, seen.argv)).toBe(true);
       });
     });
   }
