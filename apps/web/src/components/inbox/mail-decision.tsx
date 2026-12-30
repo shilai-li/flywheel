@@ -32,7 +32,7 @@ import { ConnectPanel } from "@/components/tasks/connect-panel";
 export function rowTitle(row: MailboxRow) {
   const src = row.source;
   if (src.kind === "harness") {
-    const provider = src.provider === "claude_local" ? "Claude Code" : "Codex";
+    const provider = src.provider === "claude_local" ? "Claude Code" : src.provider === "antigravity_local" ? "Antigravity" : "Codex";
     return src.action === "key" ? `Replace the ${provider} API key` : `Sign in again to ${provider}`;
   }
   if (src.kind === "publication") return `Ready to publish · ${src.title}`;
@@ -248,12 +248,14 @@ function HarnessRequest({ source }: { source: Extract<MailboxRow["source"], { ki
   const t = useTranslations("mailbox");
   const [saved, setSaved] = useState(false);
   const claude = source.provider === "claude_local";
+  const antigravity = source.provider === "antigravity_local";
+  const envKey = claude ? "ANTHROPIC_API_KEY" : antigravity ? "GEMINI_API_KEY" : "OPENAI_API_KEY";
   return <div className="space-y-4">
     <p>{t("waitingForHarness", { count: source.taskCount })} {t("harnessRecovery")}</p>
     {saved ? <><p role="status">{t("checkingHarness")}</p><Button variant="outline" onClick={() => setSaved(false)}>{t("retryHarness")}</Button></> : source.action === "key" ?
-      <ApiKeyForm companyId={company.id} envKey={claude ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY"} harnessMissing={false} onSaved={() => setSaved(true)} />
+      <ApiKeyForm companyId={company.id} envKey={envKey} harnessMissing={false} onSaved={() => setSaved(true)} />
       : claude ? <ClaudeSignIn companyId={company.id} onSignedIn={() => setSaved(true)} />
-      : <p>{t("codexReconnect")} <code>codex login --device-auth</code></p>}
+      : <p>{t("codexReconnect")} <code>{antigravity ? "agy login" : "codex login --device-auth"}</code></p>}
   </div>;
 }
 

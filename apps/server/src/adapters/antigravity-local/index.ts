@@ -45,13 +45,14 @@ async function antigravityLoginStatus(
   try {
     const res = await run(path, ["login", "--status"], { timeout: timeoutMs, env });
     const text = [String(res.stdout), String(res.stderr)].filter((part) => part.trim()).join("\n");
-    if (!isSignedInText(text)) return { state: "needs_login", account: null, detail: text.trim() || null };
+    if (/\bnot (?:logged|signed) in\b/i.test(text)) return { state: "needs_login", account: null, detail: text.trim() };
+    if (!isSignedInText(text)) return { state: "unknown", account: null, detail: null };
     return { state: "ready", account: parseAntigravityAuthMethod(text), detail: null };
   } catch (err) {
     const e = err as { killed?: boolean; signal?: string | null; stdout?: string; stderr?: string };
     if (e.killed || e.signal) return { state: "unknown", account: null, detail: null };
     const text = `${e.stdout ?? ""}${e.stderr ?? ""}`.trim();
-    return text ? { state: "needs_login", account: null, detail: text } : { state: "unknown", account: null, detail: null };
+    return /\bnot (?:logged|signed) in\b|run .?agy login|authentication required/i.test(text) ? { state: "needs_login", account: null, detail: text } : { state: "unknown", account: null, detail: null };
   }
 }
 
@@ -160,8 +161,8 @@ export function createAntigravityLocalAdapter(options: AntigravityLocalOptions =
     binary: "agy",
     install: "curl -fsSL https://antigravity.google/cli/install.sh | bash",
     apiKeyEnv: "GEMINI_API_KEY",
-    async detect() {
-      const path = binary({});
+    async detect(config = {}) {
+      const path = binary(config as AntigravityConfig);
       if (!path) return { status: "missing", path: null, version: null, account: null, detail: null };
       let version: string | null = null;
       try {
@@ -169,7 +170,7 @@ export function createAntigravityLocalAdapter(options: AntigravityLocalOptions =
       } catch {
         version = null;
       }
-      const env = buildAntigravityEnv(process.env, {}, {});
+      const env = buildAntigravityEnv(process.env, {}, config as AntigravityConfig);
       if (env.GEMINI_API_KEY) return { status: "ready", path, version, account: "API key", detail: null };
       const login = await antigravityLoginStatus(path, probeTimeoutMs, env);
       if (login.state === "unknown") return { status: "unknown", path, version, account: null, ...probeTimedOut(probeTimeoutMs) };
@@ -246,7 +247,7 @@ export function createAntigravityLocalAdapter(options: AntigravityLocalOptions =
       if (s.timedOut) checks.push({ code: "antigravity_hello_probe_timed_out", level: "error", message: `No answer within ${Math.round(timeoutMs / 1000)}s.` });
       else if (s.failureCode === "auth_required") checks.push({ code: "antigravity_login_required", level: "error", message: "Antigravity is not signed in.", hint: "Run `agy login` in a terminal, then test again." });
       else if (s.failureCode === "provider_quota") checks.push({ code: "antigravity_usage_limited", level: "warn", message: s.failureMessage ?? "Usage limit reached." });
-      else if (s.isError || s.failureCode) checks.push({ code: "antigravity_hello_probe_failed", level: "error", message: s.failureMessage ?? "The probe failed." });
+      else if (s.isError || s.failureCode || !s.terminal) checks.push({ code: "antigravity_hello_probe_failed", level: "error", message: s.failureMessage ?? "The probe failed." });
       else checks.push({ code: "antigravity_hello_probe_passed", level: "info", message: `Signed in; model ${s.model ?? "default"}.` });
       return summarizeChecks("antigravity_local", checks);
     },

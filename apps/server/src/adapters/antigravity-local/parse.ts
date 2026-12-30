@@ -1,6 +1,7 @@
 import type { RunBilling, RunUsage } from "@hindsightai/shared";
 import type { AdapterFailureCode } from "../contract";
 import { parseResetTime, SETUP_REJECTED } from "../claude-local/parse";
+import { credentialRejected } from "../credential-error";
 
 export interface AntigravityParseResult {
   sessionId: string | null;
@@ -22,10 +23,10 @@ type Emit = (kind: "system" | "assistant" | "tool_use" | "tool_result" | "usage"
 
 export function classifyAntigravityFailure(text: string, status?: string): { code: AdapterFailureCode; retryNotBefore: Date | null } {
   if (status === "CANCELED" || status === "INTERRUPTED") return { code: "cancelled", retryNotBefore: null };
-  const t = text.toLowerCase();
-  if (/authentication required|not signed in|not logged in|please sign in|agy login|unauthorized|401|403|invalid api key|oauth/.test(t)) {
+  if (credentialRejected(text, null)) {
     return { code: "auth_required", retryNotBefore: null };
   }
+  const t = text.toLowerCase();
   if (/quota|rate limit|rate_limit|resource_exhausted|429|usage limit|limit reached/.test(t)) {
     return { code: "provider_quota", retryNotBefore: parseResetTime(text) };
   }

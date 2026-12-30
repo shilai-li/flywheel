@@ -29,6 +29,7 @@ describe("harness registry", () => {
     expect(body.items.map((h: { kind: string; status: string }) => [h.kind, h.status])).toEqual([
       ["claude_local", "missing"],
       ["codex_local", "missing"],
+      ["antigravity_local", "missing"],
       ["process", "ready"],
       ["http", "ready"],
       ["fake", "ready"],
@@ -37,7 +38,7 @@ describe("harness registry", () => {
       ["gemini_local", "missing"],
       ["cursor", "missing"],
     ]);
-    expect(body.items.filter((h: { adapter: boolean }) => h.adapter).map((h: { kind: string }) => h.kind)).toEqual(["claude_local", "codex_local", "process", "http", "fake"]);
+    expect(body.items.filter((h: { adapter: boolean }) => h.adapter).map((h: { kind: string }) => h.kind)).toEqual(["claude_local", "codex_local", "antigravity_local", "process", "http", "fake"]);
     expect(body.items.find((h: { kind: string }) => h.kind === "process").fields.map((f: { key: string }) => f.key)).toEqual(["command", "args", "cwd", "timeoutSec"]);
     expect(body.items.find((h: { kind: string }) => h.kind === "claude_local")).toMatchObject({ binary: "claude", install: expect.stringContaining("claude"), apiKeyEnv: "ANTHROPIC_API_KEY", adapter: true });
     expect(body.recommended).toBeNull();

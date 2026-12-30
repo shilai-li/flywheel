@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { and, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { agents, teams, agentWakeupRequests as wakes, tasks, type Database, type Executor } from "@hindsightai/db";
 import type { AgentHarness, MailboxRow } from "@hindsightai/shared";
+import { buildAntigravityEnv } from "../adapters/antigravity-local/args";
 import { buildClaudeEnv } from "../adapters/claude-local/args";
 import { buildCodexEnv } from "../adapters/codex-local";
 import type { AdapterRegistry } from "../adapters/registry";
@@ -20,26 +21,31 @@ const digest = (value: string) => createHash("sha256").update(value).digest("hex
 const providers = {
   claude_local: ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"],
   codex_local: ["OPENAI_API_KEY"],
+  antigravity_local: ["GEMINI_API_KEY"],
 } as const;
 type Provider = keyof typeof providers;
-const supported = (kind: string): kind is Provider => kind === "claude_local" || kind === "codex_local";
+const supported = (kind: string): kind is Provider => kind === "claude_local" || kind === "codex_local" || kind === "antigravity_local";
 
 /** Resolve with the same precedence as the child process. Revisions stay server-side. */
 export function credentialFor(harness: AgentHarness, env: Record<string, string>, parent = process.env): CredentialHold | null {
   const { kind, config } = harness;
   if (!supported(kind)) return null;
   const claude = kind === "claude_local";
-  const child = claude ? buildClaudeEnv(parent, env, config) : buildCodexEnv(parent, env);
-  const key = claude ? child.ANTHROPIC_API_KEY : child.CODEX_API_KEY;
+  const antigravity = kind === "antigravity_local";
+  const child = claude ? buildClaudeEnv(parent, env, config) : antigravity ? buildAntigravityEnv(parent, env, config) : buildCodexEnv(parent, env);
+  const key = claude ? child.ANTHROPIC_API_KEY : antigravity ? child.GEMINI_API_KEY : child.CODEX_API_KEY;
   const token = claude && child.CLAUDE_CODE_OAUTH_TOKEN;
   if (key || token) {
-    const company = claude ? env.ANTHROPIC_API_KEY || env.CLAUDE_CODE_OAUTH_TOKEN : env.OPENAI_API_KEY;
+    const company = claude ? env.ANTHROPIC_API_KEY || env.CLAUDE_CODE_OAUTH_TOKEN : antigravity ? env.GEMINI_API_KEY : env.OPENAI_API_KEY;
     return { kind, source: key ? (company ? "company-key" : "instance-key") : "company-token",
       revision: digest(key || token || ""), signedOut: false };
   }
   const home = child.HOME ?? homedir();
-  const path = claude ? join(child.CLAUDE_CONFIG_DIR ?? join(home, ".claude"), ".credentials.json")
-    : join(child.CODEX_HOME ?? join(home, ".codex"), "auth.json");
+  const path = claude
+    ? join(child.CLAUDE_CONFIG_DIR ?? join(home, ".claude"), ".credentials.json")
+    : antigravity
+      ? join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token")
+      : join(child.CODEX_HOME ?? join(home, ".codex"), "auth.json");
   let file;
   try { file = statSync(path, { throwIfNoEntry: false }); }
   catch { /* An inaccessible file alone cannot establish a provider rejection. */ }
